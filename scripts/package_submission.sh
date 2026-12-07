@@ -74,8 +74,14 @@ fi
     echo "Tag at this commit: $TAG"
     echo "Licence: MIT (see LICENSE in the repository)"
     echo "Reproduce: see the README in the repository at this commit (quickstart and scripts/bronze_proof.sh)."
-    echo "Repository visibility: TODO confirm public, or private with read access granted to the organisers."
+    VIS="$(gh repo view "$REPO_URL" --json visibility -q .visibility 2>/dev/null || true)"
+    if [ "$VIS" = "PUBLIC" ]; then
+        echo "Repository visibility: public (checked with gh at packaging time)"
+    else
+        echo "Repository visibility: TODO confirm public, or private with read access granted to the organisers."
+    fi
 } > "$DIST/Public_Code_Repository.txt"
+grep -q "visibility: public" "$DIST/Public_Code_Repository.txt" || warn "repository visibility not confirmed public (gh repo view failed or not PUBLIC)"
 [ -n "$REPO_URL" ] || warn "Public_Code_Repository.txt has no URL"
 
 # The README's exact-commit placeholder, filled in for this submission (the repository file is left as is).
@@ -108,16 +114,25 @@ fi
 if [ -f "$SUB/Security_Evaluation_Report.pdf" ]; then
     cp "$SUB/Security_Evaluation_Report.pdf" "$DIST/Security_Evaluation_Report.pdf"
     check_pages "$DIST/Security_Evaluation_Report.pdf" 5 "Security_Evaluation_Report.pdf"
+elif [ "${ROUND:-1}" = "2" ]; then
+    warn "Security_Evaluation_Report.pdf not present (required in Round 2)"
 else
-    warn "Security_Evaluation_Report.pdf not present yet (required in Round 2)"
+    echo "note: Security_Evaluation_Report.pdf not included (Round 2 item; set ROUND=2 to require it)" >&2
 fi
 
 # 7. Supplementary materials index: the rules require one organised master PDF or Google Doc.
-if [ -f "$SUB/Supplementary_Materials_Index.pdf" ]; then
+# SUPPLEMENTARY_PDF: a PDF exported from the filled Markdown of a previous (non-strict) packaging run.
+if [ -n "${SUPPLEMENTARY_PDF:-}" ] && [ -f "$SUPPLEMENTARY_PDF" ]; then
+    cp "$SUPPLEMENTARY_PDF" "$DIST/Supplementary_Materials_Index.pdf"
+elif [ -f "$SUB/Supplementary_Materials_Index.pdf" ]; then
     cp "$SUB/Supplementary_Materials_Index.pdf" "$DIST/Supplementary_Materials_Index.pdf"
 elif [ -f "$SUB/supplementary_index.md" ]; then
-    cp "$SUB/supplementary_index.md" "$DIST/Supplementary_Materials_Index.md"
-    warn "supplementary index is Markdown: convert it to a single PDF (or Google Doc) before upload"
+    sed -e "s|<!-- TODO exact SHA, filled from \`git rev-parse HEAD\` at packaging -->|$COMMIT|" \
+        -e "s|<!-- TODO SHA -->|$COMMIT|" \
+        -e "s|<!-- TODO repository URL -->|${REPO_URL:-TODO repository URL}|" \
+        -e "s|<!-- TODO link -->|${DEMO_VIDEO_URL:-TODO link}|" \
+        "$SUB/supplementary_index.md" > "$DIST/Supplementary_Materials_Index.md"
+    warn "supplementary index is Markdown: export $DIST/Supplementary_Materials_Index.md to PDF and re-run with SUPPLEMENTARY_PDF=<pdf>"
 else
     warn "supplementary index missing: expected $SUB/supplementary_index.md"
 fi

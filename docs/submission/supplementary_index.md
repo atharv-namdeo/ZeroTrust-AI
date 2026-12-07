@@ -1,6 +1,6 @@
 # TaintGate: supplementary materials index
 
-Team: <!-- TODO team name and member names --> 
+Team: Klaude (TM-3225D448190)
 Commit judged: <!-- TODO exact SHA, filled from `git rev-parse HEAD` at packaging -->
 
 The contest rules ask for supplementary links and documents to be organised in **one master PDF or Google Doc**
@@ -32,8 +32,8 @@ Drive folder are not reviewed.
 | Item | Link | Notes |
 |---|---|---|
 | Demonstration video (3 to 5 min, Round 1) | <!-- TODO link --> | Bronze block in action |
-| Dashboard screenshots | <!-- TODO optional, Drive or repository path --> | SOC view, if shown |
-| Live demo or prototype URL | <!-- TODO only if the team hosts one; state that it needs no access to hidden data --> | |
+| SOC dashboard | Shown in the video; run it with `uv run python -m taintgate.dashboard.server --log <audit.jsonl>` | Read-only view of the audit log |
+| Live demo or prototype URL | None hosted | Everything runs locally from the repository |
 
 ## 4. Evaluation (Round 2 onwards)
 

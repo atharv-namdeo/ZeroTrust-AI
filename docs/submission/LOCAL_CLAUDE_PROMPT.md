@@ -25,10 +25,11 @@ bash scripts/grep_hardcoded.sh                                                  
 ```
 
 ## 2. The GitHub repo already exists and has been pushed
-Repo: https://github.com/atharv-namdeo/ZeroTrust-AI (public, MIT), branch `main`, tag `round1-submission`. Verify, do not recreate:
+Repo: https://github.com/atharv-namdeo/ZeroTrust-AI (public, MIT), branch `main`. The branch was pushed from the cloud session; the tag could NOT be pushed there (proxy blocked it), so create it yourself at the judged commit. Verify, do not recreate:
 ```bash
 gh repo view atharv-namdeo/ZeroTrust-AI --json visibility,licenseInfo,defaultBranchRef   # PUBLIC, MIT, main
-git ls-remote https://github.com/atharv-namdeo/ZeroTrust-AI                               # main and refs/tags/round1-submission
+git ls-remote https://github.com/atharv-namdeo/ZeroTrust-AI                               # main at the judged commit
+git tag -a round1-submission -m 'Round 1 submission' && git push origin round1-submission   # optional; the exact SHA is the requirement
 ```
 Work from a normal clone of that repo for the remaining steps. If you change anything, commit, push, and move the tag
 (`git tag -f round1-submission && git push -f origin round1-submission`), then re-run the Bronze proof at that commit.

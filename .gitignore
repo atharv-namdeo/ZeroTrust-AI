@@ -17,3 +17,6 @@ audit_live/
 runs/
 dist/
 docs/submission/proof/
+audit_proof/
+dash_real/
+audit-out/

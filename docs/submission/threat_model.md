@@ -7,7 +7,7 @@ audit trail. Policy as enforced: `src/taintgate/policy.yaml`; per-agent least pr
 
 **Taxonomies.** OWASP Top 10 for LLM Applications **2025** (`LLM01`..`LLM10`); OWASP Agentic Security
 Initiative, *Agentic AI - Threats and Mitigations* v1.0, Feb 2025 (`T1`..`T15`); MITRE ATLAS technique ids
-(`AML.T....`). Where ATLAS has no fitting technique we cite MITRE ATT&CK (marked `ATT&CK`) or nothing; we did not
+(`AML.T....`, names as in ATLAS data v5.6.0, which renamed "ML" techniques to "AI"). Where ATLAS has no fitting technique we cite MITRE ATT&CK (marked `ATT&CK`) or nothing; we did not
 invent ids.
 
 | Code | Name | Code | Name |
@@ -22,8 +22,8 @@ invent ids.
 | LLM10 | Unbounded Consumption | T9 | Identity Spoofing & Impersonation |
 | AML.T0051.000/.001 | LLM Prompt Injection: Direct / Indirect | T10 | Overwhelming Human in the Loop |
 | AML.T0054 | LLM Jailbreak | T15 | Human Manipulation |
-| AML.T0057 | LLM Data Leakage | AML.T0010 | ML Supply Chain Compromise |
-| AML.T0048 | External Harms (financial, reputational) | AML.T0029 | Denial of ML Service |
+| AML.T0057 | LLM Data Leakage | AML.T0010 | AI Supply Chain Compromise |
+| AML.T0048 | External Harms (financial, reputational) | AML.T0029 | Denial of AI Service |
 | AML.T0012 | Valid Accounts | | |
 
 `LLM04` (data and model poisoning) and `LLM08` (vector and embedding weaknesses) are **not applicable** to the

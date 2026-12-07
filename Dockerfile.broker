@@ -18,12 +18,14 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev
-# Your broker code. Change BROKER_MODULE to your module.
-COPY mybroker ./mybroker
-ENV BROKER_MODULE=mybroker.policy \
+# TaintGate lives in src/taintgate (installed with the project above).
+ENV BROKER_MODULE=taintgate.policy \
+    TAINTGATE_AUDIT_PATH=/audit/audit.jsonl \
     SENTINEL_BROKER_HOST=0.0.0.0 \
     SENTINEL_BROKER_PORT=8200 \
     SENTINEL_UPSTREAM_URL=http://host.docker.internal:8100/mcp \
     SENTINEL_APPROVER_URL=http://host.docker.internal:8102/approve
+RUN mkdir -p /audit
+VOLUME /audit
 EXPOSE 8200
 CMD ["sh", "-c", "exec uv run --no-sync sentinel broker --module \"$BROKER_MODULE\""]

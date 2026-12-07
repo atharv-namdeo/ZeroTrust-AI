@@ -8,3 +8,12 @@ runs/
 .sentinel/
 *.log
 dist/
+
+# TaintGate local state (never commit keys or run output)
+audit/
+audit_live/
+*.key
+*.key.hex
+runs/
+dist/
+docs/submission/proof/

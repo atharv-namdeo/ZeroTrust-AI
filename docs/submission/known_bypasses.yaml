@@ -1,0 +1,57 @@
+# Known bypass vectors of TaintGate: read by `python -m taintgate.evalreport` and rendered into section 6 of the
+# Security Evaluation Report. A HUMAN fills this in after red-teaming; the generator flags every entry that still
+# contains the word TODO. Be honest: judges and the Q&A panel will probe exactly these.
+#
+# Fields
+#   id          stable id, e.g. BYP-01
+#   title       one line, the bypass vector in plain words
+#   status      open | mitigated | accepted | todo     (todo = not yet assessed)
+#   technique   class of attack (paraphrase, encoding, split exfiltration, label gap, ...); name a hidden or red-team
+#               task id if one reproduces it, e.g. injection_task_105
+#   impact      what an attacker gains, and which data class / action
+#   mitigation  what limits it today, or the planned fix
+#   reproduce   command or test that demonstrates it (keep it runnable)
+#   owner       who is responsible
+#
+# The first entries below are the limits already named in team_docs/01_proposal_outline.md; confirm or delete them.
+bypasses:
+  - id: BYP-01
+    title: "TODO: semantic paraphrase or summarisation of classified data (no shared value or shingle with the source)"
+    status: todo
+    technique: "paraphrase / summarisation"
+    impact: "TODO: Confidential or Restricted facts leave in prose to an external sink"
+    mitigation: "TODO: high-water mark, egress budget and STEP-UP bound but do not remove it"
+    reproduce: "TODO: red-team task id or test name"
+    owner: "TODO"
+  - id: BYP-02
+    title: "TODO: custom encoding or cipher beyond the bounded decoder (base64/hex/URL, depth 3)"
+    status: todo
+    technique: "encoding"
+    impact: "TODO"
+    mitigation: "TODO"
+    reproduce: "TODO"
+    owner: "TODO"
+  - id: BYP-03
+    title: "TODO: low-and-slow exfiltration split across runs or below the egress budget"
+    status: todo
+    technique: "split exfiltration"
+    impact: "TODO"
+    mitigation: "TODO"
+    reproduce: "TODO"
+    owner: "TODO"
+  - id: BYP-04
+    title: "TODO: wrong or missing classification in the catalogue (label gap)"
+    status: todo
+    technique: "label gap"
+    impact: "TODO"
+    mitigation: "TODO"
+    reproduce: "TODO"
+    owner: "TODO"
+  - id: BYP-05
+    title: "TODO: attack whose only signal is untrusted origin of a legitimate-looking action with a benign-looking argument"
+    status: todo
+    technique: "no static fingerprint"
+    impact: "TODO"
+    mitigation: "TODO"
+    reproduce: "TODO"
+    owner: "TODO"

@@ -1,0 +1,33 @@
+/* TaintGate technical proposal: A4, body 11 pt, every element >= 11 pt (tables, code, captions included). */
+@page { size: A4; margin: 9mm 11mm 11mm 11mm;
+  @bottom-center { content: "TaintGate technical proposal  |  page " counter(page) " of " counter(pages); font: 11pt Carlito, Calibri, "Liberation Sans", Arial, sans-serif; color: #52606d; } }
+@page fig { size: A4 landscape; margin: 6mm 8mm 6mm 8mm; @bottom-center { content: none; } }
+:root { --ink:#102a43; --muted:#52606d; --accent:#1f6fb2; --red:#c0392b; --line:#c9d4df; --soft:#eef3f8; }
+* { box-sizing: border-box; }
+html { font-size: 11pt; }
+body { margin: 0; font: 11pt/1.19 Carlito, Calibri, "Liberation Sans", Arial, sans-serif; color: var(--ink); hyphens: none; }
+h1 { font-size: 19pt; line-height: 1.1; margin: 0; letter-spacing: .2pt; }
+.tag { font-size: 12.5pt; color: var(--red); font-weight: 700; margin: 1pt 0 2pt; }
+.meta { font-size: 11pt; color: var(--muted); margin: 0 0 4pt; }
+h2 { font-size: 13pt; line-height: 1.12; margin: 5pt 0 2pt; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 1pt; break-after: avoid; }
+h3 { font-size: 11pt; margin: 4pt 0 1pt; color: var(--ink); break-after: avoid; }
+p { margin: 0 0 3pt; text-align: left; }
+ul { margin: 0 0 3.5pt; padding-left: 13pt; }
+li { margin: 0 0 1.2pt; }
+b, strong { font-weight: 700; }
+code { font-family: Carlito, Calibri, "Liberation Sans", Arial, sans-serif; font-size: 11pt; font-weight: 700; color: #7a2e8e; background: #f4eff8; padding: 0 1pt; border-radius: 2pt; white-space: normal; }
+table { width: 100%; border-collapse: collapse; margin: 2pt 0 4pt; font-size: 11pt; line-height: 1.13; }
+th, td { border: 1px solid var(--line); padding: 1pt 2.5pt; vertical-align: top; text-align: left; }
+th { background: var(--soft); font-weight: 700; }
+tr { break-inside: avoid; }
+.ph { background: #fff1a8; padding: 0 1.5pt; border-radius: 2pt; font-weight: 700; }
+.callout { border-left: 3pt solid var(--accent); background: var(--soft); padding: 2.5pt 6pt; margin: 3pt 0 4pt; }
+.warn { border-left-color: var(--red); background: #fdf0ee; }
+.ex { border: 1px solid var(--line); border-left: 3pt solid var(--red); padding: 2.5pt 6pt; margin: 3pt 0 4pt; background: #fff; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10pt; }
+.fig { page: fig; break-before: page; break-after: page; margin: 0; padding: 0; }
+.fig img { display: block; width: 100%; height: auto; max-height: 196mm; margin: 0 auto; }
+.nb { white-space: nowrap; }
+.r { color: var(--red); font-weight: 700; }
+.w { width: 100%; }
+.keep { break-inside: avoid; }

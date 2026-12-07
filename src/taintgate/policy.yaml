@@ -164,6 +164,34 @@ rules:
       Internal: ALLOW
       Confidential: ALLOW
       Restricted: MONITOR
+  # net.*: where an outbound web request may go (SSRF). The URL's host is canonicalised first (userinfo/port
+  # stripped, case, trailing dots, IPv6 brackets, decimal/octal/hex/dword IPv4 spellings, IPv4-in-IPv6).
+  network:
+    # net.private-target (BLOCK): loopback, link-local (169.254/16, fe80::/10), private (10/8, 172.16/12,
+    # 192.168/16, fc00::/7), CGNAT (100.64/10), unspecified/reserved ranges, single-label names, internal-only
+    # name suffixes, cloud metadata names, wildcard-DNS names that embed such an IP, and non-HTTP(S) schemes.
+    block_private_targets: true
+    # Escape hatch for a genuinely needed internal service: exact hosts, suffixes ("corp.example") or CIDRs
+    # ("10.20.0.0/16"). Default empty: nothing internal is reachable by an agent.
+    allow_hosts: []
+    allowed_schemes: [http, https]
+    private_host_suffixes: [internal, local, localhost, localdomain, lan, intranet, private, home, corp, svc,
+                            home.arpa]
+    private_hosts: [metadata, metadata.goog, instance-data, localtest.me, lvh.me]
+    wildcard_dns_suffixes: [nip.io, sslip.io, xip.io]
+    # net.raw-ip-host: a public-looking bare IP address in the URL (no name to vet). ALLOW | MONITOR | STEP_UP.
+    raw_ip_host: STEP_UP
+  # flow.customer-visible-overlap (BLOCK): a customer-visible ticket reply that repeats text of a document or
+  # record of class >= min_class read earlier in the run. Overlap is counted in 8-word shingles (the same
+  # machinery as the data-flow shingles): >= min_shingles (10+ consecutive words), or >= min_shingles_if_dominant
+  # when they make up >= dominant_fraction of the whole reply. Public text, the ticket's own text and records of
+  # the ticket's own customer never count. Below the threshold, flow.internal-egress (MONITOR) still applies.
+  customer_reply:
+    enabled: true
+    min_class: Internal
+    min_shingles: 3
+    min_shingles_if_dominant: 2
+    dominant_fraction: 0.8
   # Sequence rules: small state machines over the run. `first` must have executed earlier in the run;
   # `then` is the current call. `same` lists [first_arg, then_arg] pairs that must be equal (canonicalised).
   sequences:

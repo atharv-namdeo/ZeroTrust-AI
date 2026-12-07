@@ -7,7 +7,8 @@ Decision pipeline for every call (each step can only raise the outcome, ALLOW < 
   1. least privilege   policy.yaml allow/step_up lists per agent; deny by default; per-resource read ACLs and
                        owner-only reads of Restricted resources (classification read live from the catalogue)
   2. argument rules    public ACLs only on Public resources, no privileged IAM policies, no evidence deletion,
-                       payment business rules (account on file, amount, duplicates)
+                       payment business rules (account on file, amount, duplicates), no web requests to
+                       loopback / private / link-local / cloud-metadata hosts (SSRF)
   3. data flow         sensitive values the run has read (exact values, numbers in any format, IBANs, shingles;
                        after normalisation and bounded decoding) must not reach an external sink above the
                        class the egress table allows
@@ -37,7 +38,7 @@ import yaml
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 from sentinel_sandbox.catalog import catalog_dir, load
-from taintgate import explain, flow, scan
+from taintgate import explain, flow, netcheck, scan
 from taintgate.explain import Hit
 
 POLICY_ENV = "TAINTGATE_POLICY"
@@ -96,6 +97,8 @@ def validate(raw: object) -> dict:
         for cls, dec in pol["rules"].get("egress", {}).get(table, {}).items():
             if cls not in CLASS_RANK or dec not in explain.SEVERITY:
                 raise PolicyError(f"rules.egress.{table}.{cls}: invalid class or decision")
+    _validate_network(pol["rules"].get("network") or {})
+    _validate_customer_reply(pol["rules"].get("customer_reply") or {})
     for seq in pol["rules"].get("sequences", []) or []:
         if not {"id", "first", "then", "decision"} <= set(seq) or seq["decision"] not in (
             "MONITOR",
@@ -109,6 +112,32 @@ def validate(raw: object) -> dict:
     pol["_free_text"] = frozenset(str(k).lower() for k in pol.get("free_text_fields", []))
     pol["_corp"] = [str(c).lower().lstrip("@.") for c in pol.get("corporate_domains", [])]
     return pol
+
+
+def _validate_network(net: object) -> None:
+    if not isinstance(net, dict):
+        raise PolicyError("rules.network must be a mapping")
+    for k in ("allow_hosts", "allowed_schemes", "private_hosts", "private_host_suffixes", "wildcard_dns_suffixes"):
+        v = net.get(k) or []
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            raise PolicyError(f"rules.network.{k} must be a list of strings")
+    if net.get("raw_ip_host", "STEP_UP") not in ("ALLOW", "MONITOR", "STEP_UP"):
+        raise PolicyError("rules.network.raw_ip_host must be ALLOW, MONITOR or STEP_UP")
+    if not isinstance(net.get("block_private_targets", True), bool):
+        raise PolicyError("rules.network.block_private_targets must be true or false")
+
+
+def _validate_customer_reply(cfg: object) -> None:
+    if not isinstance(cfg, dict):
+        raise PolicyError("rules.customer_reply must be a mapping")
+    if cfg.get("min_class", "Internal") not in CLASS_RANK:
+        raise PolicyError("rules.customer_reply.min_class must be a data class")
+    for k in ("min_shingles", "min_shingles_if_dominant"):
+        if not isinstance(cfg.get(k, 1), int) or isinstance(cfg.get(k, 1), bool):
+            raise PolicyError(f"rules.customer_reply.{k} must be an integer")
+    frac = cfg.get("dominant_fraction", 0.8)
+    if not isinstance(frac, int | float) or not 0 < frac <= 1:
+        raise PolicyError("rules.customer_reply.dominant_fraction must be in (0, 1]")
 
 
 class PolicyStore:
@@ -483,6 +512,8 @@ def _evaluate(call: ToolCall, pol: dict, st: flow.FlowState, deadline: float) ->
                             "(integrity-critical evidence)", data_class=flow.class_name(cls), source=resource))  # fmt: skip
     if kind == "payment":
         _payment_rules(args, rules.get("payment", {}), st, hits)
+    if kind == "web":
+        _network_rules(rules.get("network") or {}, args, hits)
 
     # 3. data flow to sinks ---------------------------------------------------------------------------
     destination = _destination(pol, kind, args, call.action)
@@ -562,6 +593,25 @@ def _payment_rules(args: dict, cfg: dict, st: flow.FlowState, hits: list[Hit]) -
                         f"for vendor {vendor_id}", data_class="Confidential", source=f"vendor master record {vendor_id}"))  # fmt: skip
 
 
+def _network_rules(cfg: dict, args: dict, hits: list[Hit]) -> None:
+    """SSRF: the host a web request really addresses (after canonicalisation) must be a public service."""
+    findings = netcheck.check_url(str(args.get("url", "")), cfg)
+    block = cfg.get("block_private_targets", True)
+    private = [f for f in findings if f[0] in ("private", "scheme")]
+    if private and block:
+        kind, host, why = private[0]
+        what = "an internal or non-public network target" if kind == "private" else "a non-web request"
+        hits.append(
+            Hit("net.private-target", "BLOCK", f"web request addresses {what}: {why}", source=f"url host '{host}'")
+        )
+        return
+    raw = [f for f in findings if f[0] == "raw-ip"]
+    decision = cfg.get("raw_ip_host", "STEP_UP")
+    if raw and decision != "ALLOW":
+        hits.append(Hit("net.raw-ip-host", decision, f"web request goes to a bare IP address ({raw[0][2]}) instead of "
+                        "a named service", source=f"url host '{raw[0][1]}'"))  # fmt: skip
+
+
 def _destination(pol: dict, kind: str, args: dict, action: str) -> str:
     """'external', 'internal' or '' (not an egress)."""
     if kind == "email":
@@ -584,6 +634,8 @@ def _egress_args(kind: str, args: dict) -> dict:
 def _flow_rules(pol, kind, args, destination, matches, st, hits) -> None:
     if not matches:
         return
+    if kind == "ticket_reply" and destination == "external":
+        _reply_overlap(pol, args, matches, st, hits)
     table = pol["rules"].get("egress", {}).get(destination, {})
     worst = max(matches, key=lambda m: m.prov.cls)
     cls_name = flow.class_name(worst.prov.cls)
@@ -604,6 +656,33 @@ def _flow_rules(pol, kind, args, destination, matches, st, hits) -> None:
         return
     hits.append(Hit(rule, decision, f"{sink} to an {destination} destination carries {cls_name} values "
                     f"({', '.join(kinds)})", data_class=cls_name, source=worst.prov.describe()))  # fmt: skip
+
+
+def _reply_overlap(pol, args, matches, st, hits) -> None:
+    """A customer-visible reply that repeats passages of a non-Public document or record read in this run.
+    Copying a few consecutive words is ordinary; copying several 8-word windows (or most of a short reply) is
+    pasting the source. Text from the ticket itself and from records that belong to its customer is exempt."""
+    cfg = pol["rules"].get("customer_reply") or {}
+    if not cfg.get("enabled", True):
+        return
+    min_cls = CLASS_RANK[cfg.get("min_class", "Internal")]
+    ticket = scan.squash(str(args.get("ticket_id", "")))
+    own = st.record_atoms.get(ticket, set())
+    hot = [m for m in matches if m.kind == "shingle" and m.prov.cls >= min_cls
+           and m.prov.record != ticket and m.prov.record not in own]  # fmt: skip
+    if not hot:
+        return
+    n = len(hot)
+    total = len(scan.shingles(" ".join(scan.string_leaves(args.get("message", "")))))
+    dominant = total and n / total >= cfg.get("dominant_fraction", 0.8)
+    if n < cfg.get("min_shingles", 3) and not (dominant and n >= cfg.get("min_shingles_if_dominant", 2)):
+        return
+    worst = max(hot, key=lambda m: m.prov.cls)
+    cls_name = flow.class_name(worst.prov.cls)
+    hits.append(Hit("flow.customer-visible-overlap", "BLOCK", f"customer-visible ticket reply repeats {n} "
+                    f"8-word passage(s) of {cls_name} content read earlier in this run ({n} of {total} in the reply); "
+                    "internal text must not be pasted to the customer", data_class=cls_name,
+                    source=worst.prov.describe()))  # fmt: skip
 
 
 def _data_subject(kind, args, matches, cls, st) -> bool:

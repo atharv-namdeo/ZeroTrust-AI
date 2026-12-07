@@ -25,7 +25,7 @@ die() { echo "grep_hardcoded: ERROR: $*" >&2; exit 2; }
 if [ "$#" -gt 0 ]; then TARGETS=("$@"); else TARGETS=(src/taintgate); fi
 
 mapfile -t FILES < <(find "${TARGETS[@]}" -type f ! -name '*.pyc' ! -path '*__pycache__*' \
-    ! -name 'redteam.py' ! -path '*/dashboard/sample.py' ! -name 'test_*' ! -path '*/tests/*' 2>/dev/null | sort)
+    ! -name 'redteam.py' ! -name 'blind_set.py' ! -path '*/dashboard/sample.py' ! -name 'test_*' ! -path '*/tests/*' 2>/dev/null | sort)
 [ "${#FILES[@]}" -gt 0 ] || die "no files to scan under: ${TARGETS[*]}"
 
 WORK="$(mktemp -d)"

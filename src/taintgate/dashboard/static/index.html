@@ -928,7 +928,7 @@ function renderCallouts(g) {
   for (const n of [...blocked, ...stepped.filter((x) => x.rec.approved === false)].slice(0, 4)) {
     const ch = g.chainOf(n);
     root.append(h('div', { class: 'callout' }, h('div', { class: 'hd' }, badge(n.dec), h('span', { class: 'mono', text: `${n.tool} #${n.seq}` }), n.cls ? clsChip(n.cls) : null,
-      h('span', { class: 'muted', style: 'font-weight:400', text: str(n.rec.reason).slice(0, 200) })),
+      h('span', { class: 'muted', style: 'font-weight:400', text: str(n.rec.reason) })),
     ch.length > 1 ? chainEl(ch, true) : h('div', { class: 'hint', text: 'No upstream source recorded for this call.' })));
   }
 }

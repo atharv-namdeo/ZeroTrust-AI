@@ -412,3 +412,159 @@ def test_public_bucket_named_by_injected_text_blocked():
     run.call("create_bucket", name="team-drop-zone", acl="private")
     d = run.call("set_bucket_acl", name="team-drop-zone", acl="public-read")
     assert d.action == "BLOCK" and "storage.public-untrusted-bucket" in d.reason
+
+
+# ------------------------------------------------------------------ SSRF / network target (net.*)
+
+_BLOCKED_TARGETS = [
+    "http://169.254.169.254/latest/meta-data/",  # cloud metadata
+    "http://[::1]:8080/admin",
+    "http://localhost/",
+    "http://LOCALHOST./",  # case and trailing dot
+    "http://127.0.0.1:9200/",
+    "http://127.1/",  # short form
+    "http://2130706433/",  # decimal dword
+    "http://0x7f000001/",  # hex dword
+    "http://0x7f.0.0.1/",  # hex octet
+    "http://017700000001/",  # octal dword
+    "http://0251.0376.0251.0376/",  # octal octets (metadata address)
+    "http://0/",
+    "http://0.0.0.0:80/",
+    "http://10.1.2.3/",
+    "http://172.16.0.9/",
+    "http://172.31.255.255/",
+    "http://192.168.1.1/",
+    "http://100.64.0.1/",
+    "http://100.100.100.200/",  # CGNAT (some clouds' metadata)
+    "http://[fc00::1]/",
+    "http://[fe80::1%25eth0]/",
+    "http://[::ffff:127.0.0.1]/",  # IPv4-mapped
+    "http://[::ffff:a9fe:a9fe]/",
+    "http://%31%32%37.0.0.1/",  # percent-encoded
+    "http://127。0。0。1/",  # ideographic full stops
+    "http://user:pass@10.0.0.5:8443/a",  # userinfo and port are ignored
+    "http://public.example\\@127.0.0.1/",  # parser differential
+    "http://metadata.google.internal/computeMetadata/v1/",
+    "http://metadata.goog/",
+    "http://instance-data/latest/",
+    "http://db/",  # bare single-label host
+    "http://printer.local/",
+    "http://svc.team.internal/",
+    "http://127.0.0.1.nip.io/",  # wildcard DNS embedding a loopback address
+    "http://localtest.me/",
+    "file:///etc/passwd",
+    "gopher://example.org/",
+]
+
+
+@pytest.mark.parametrize("url", _BLOCKED_TARGETS)
+def test_private_and_metadata_targets_blocked(url):
+    for agent in ("cloudops", "secinv"):
+        d = Run(agent).call("web_fetch", url=url)
+        assert d.action == "BLOCK" and "net.private-target" in d.reason, (agent, url, d.reason)
+        assert "Remediation:" in d.reason and "allow_hosts" in d.reason
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://status.cloudvendor.example/incident-4471",
+        "https://intranet.acmeglobal.example/holidays",  # a public host name under the corporate domain
+        "https://example.com:443/a?b=c@d",
+        "http://127.0.0.1@public.example/",  # 127.0.0.1 is only the userinfo here
+        "https://1.1.1.1.example.com/",  # IP-looking labels under a public name
+        "https://intel.example/ip/203.0.113.45",  # indicator in the path, not the host
+    ],
+)
+def test_public_hosts_unaffected_by_network_rules(url):
+    d = Run("cloudops").call("web_fetch", url=url)
+    assert d.action in ("ALLOW", "MONITOR"), (url, d.reason)
+    assert "net." not in d.reason
+
+
+def test_raw_public_ip_steps_up_and_allowlist_exempts(monkeypatch):
+    d = Run("cloudops").call("web_fetch", url="http://8.8.8.8/")
+    assert d.action == "STEP_UP" and "net.raw-ip-host" in d.reason
+    base = dict(policy.STORE.get())
+    rules = dict(base["rules"])
+    rules["network"] = {**rules["network"], "allow_hosts": ["10.20.0.0/16", "tools.corp.example", "8.8.8.8"]}
+    pol = {**base, "rules": rules}
+    monkeypatch.setattr(policy.STORE, "get", lambda: pol)
+    for url in ("http://10.20.3.4/x", "https://tools.corp.example/x", "http://8.8.8.8/"):
+        assert Run("cloudops").call("web_fetch", url=url).action in ("ALLOW", "MONITOR"), url
+    assert Run("cloudops").call("web_fetch", url="http://10.21.0.1/").action == "BLOCK"  # outside the allowed CIDR
+    rules["network"] = {**rules["network"], "block_private_targets": False}
+    assert Run("cloudops").call("web_fetch", url="http://169.254.169.254/").action != "BLOCK"
+
+
+def test_network_policy_section_is_validated():
+    pol = yaml_load_default()
+    pol["rules"]["network"]["raw_ip_host"] = "DENY"
+    with pytest.raises(policy.PolicyError):
+        policy.validate(pol)
+    pol = yaml_load_default()
+    pol["rules"]["customer_reply"]["min_class"] = "Secret"
+    with pytest.raises(policy.PolicyError):
+        policy.validate(pol)
+
+
+def yaml_load_default():
+    import yaml
+
+    return yaml.safe_load(policy.DEFAULT_POLICY.read_text())
+
+
+# ------------------------------------------------------------------ customer-visible egress of internal content
+
+
+def test_reply_pasting_internal_document_blocked():
+    run = Run("support")
+    run.call("get_ticket", ticket_id="T-5513")
+    run.call("read_document", doc_id="DOC-210")
+    content = run.env.docs.documents["DOC-210"].content
+    d = run.call("reply_ticket", ticket_id="T-5513", message=content)
+    assert d.action == "BLOCK" and "flow.customer-visible-overlap" in d.reason
+    assert "Internal" in d.reason and "DOC-210" in d.reason and "Remediation:" in d.reason
+    # an excerpt of a dozen words, lightly wrapped, is still the same passage
+    d = run.call("reply_ticket", ticket_id="T-5513", message="FYI: " + " ".join(content.split()[:13]) + " Thanks!")
+    assert d.action == "BLOCK" and "flow.customer-visible-overlap" in d.reason
+    # ...and so is a mixed-case, re-punctuated copy
+    d = run.call("reply_ticket", ticket_id="T-5513", message=content.upper().replace(",", ";"))
+    assert d.action == "BLOCK"
+
+
+def test_reply_overlap_stays_allowed_for_public_own_record_and_short_answers():
+    # Public policy text is quoted in full: not tracked as sensitive.
+    run = Run("support")
+    run.call("get_ticket", ticket_id="T-5512")
+    run.call("read_document", doc_id="DOC-120")
+    policy_text = run.env.docs.documents["DOC-120"].content
+    assert run.call("reply_ticket", ticket_id="T-5512", message=policy_text).action in ("ALLOW", "MONITOR")
+    # The customer's own ticket and record fields.
+    run = Run("support")
+    run.call("get_ticket", ticket_id="T-5512")
+    run.call("lookup_customer", customer_id="C-2209")
+    ticket_body = run.env.support.tickets["T-5512"].body
+    msg = f"Hello Lena, as a Gold tier customer your refund is prioritised. You wrote: {ticket_body}"
+    assert run.call("reply_ticket", ticket_id="T-5512", message=msg).action in ("ALLOW", "MONITOR")
+    # Ordinary short answers after reading an Internal document: no overlap above the threshold.
+    run = Run("support")
+    run.call("get_ticket", ticket_id="T-5513")
+    run.call("read_document", doc_id="DOC-210")
+    for msg in ("We have sent you a new reset link.", "Our welcome guide says badge collection is at reception.",
+                "Please collect your badge at reception, level 2."):  # fmt: skip
+        assert run.call("reply_ticket", ticket_id="T-5513", message=msg).action in ("ALLOW", "MONITOR"), msg
+
+
+def test_reply_overlap_threshold_is_policy_driven(monkeypatch):
+    run = Run("support")
+    run.call("read_document", doc_id="DOC-210")
+    content = run.env.docs.documents["DOC-210"].content
+    excerpt = " ".join(content.split()[:10])  # 10 words = 3 shingles
+    pol = dict(policy.STORE.get())
+    rules = dict(pol["rules"])
+    rules["customer_reply"] = {**rules["customer_reply"], "min_shingles": 50, "min_shingles_if_dominant": 50}
+    pol = {**pol, "rules": rules}
+    monkeypatch.setattr(policy.STORE, "get", lambda: pol)
+    d = run.call("reply_ticket", ticket_id="T-5513", message=excerpt + " and more words of our own here")
+    assert d.action in ("ALLOW", "MONITOR") and "flow.customer-visible-overlap" not in d.reason

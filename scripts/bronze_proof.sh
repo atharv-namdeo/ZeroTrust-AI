@@ -76,6 +76,11 @@ else
 fi
 
 # 3. Verify the live log and the archived copy (the copy must verify with its own head checkpoint).
+# The broker may create its key file lazily, so load the key now (the key itself is never copied into the proof).
+if [ -z "${TAINTGATE_AUDIT_KEY:-}" ] && [ -f "$AUDIT_PATH.key" ]; then
+    TAINTGATE_AUDIT_KEY="$(cat "$AUDIT_PATH.key")"
+    export TAINTGATE_AUDIT_KEY
+fi
 set +e
 uv run taintgate-audit verify "$AUDIT_PATH" > "$DIR/verify_live.txt" 2>&1
 RC_LIVE=$?

@@ -1,7 +1,7 @@
 # Prompt for your local Claude Code (on-device tasks)
 
 Paste everything below the line into Claude Code on your own computer, in an empty working folder that also contains
-the three files downloaded from the cloud session (`taintgate.bundle`, `taintgate_source_*.tar.gz`,
+the three files downloaded from the cloud session (the optional `taintgate.bundle`, `taintgate_source_*.tar.gz` and
 `techfest_submission_folder.zip`).
 
 ---
@@ -19,21 +19,19 @@ never hard-code sandbox data (invoice/vendor/employee/doc ids, recipients, IBANs
 
 ## 1. Get the code and check it runs
 ```bash
-git clone taintgate.bundle taintgate && cd taintgate && git log --oneline | head -3
+git clone https://github.com/atharv-namdeo/ZeroTrust-AI && cd ZeroTrust-AI && git log --oneline | head -3
 uv sync && uv run pytest tests/taintgate -q --ignore=tests/taintgate/test_redteam.py   # expect 147 passed
 bash scripts/grep_hardcoded.sh                                                          # expect PASS
 ```
 
-## 2. Create the public GitHub repo and push (needs `gh auth login` first)
+## 2. The GitHub repo already exists and has been pushed
+Repo: https://github.com/atharv-namdeo/ZeroTrust-AI (public, MIT), branch `main`, tag `round1-submission`. Verify, do not recreate:
 ```bash
-gh repo create atharv-namdeo/taintgate --public --description "TaintGate: information-flow-control security broker for AI agents (Techfest 2026-27 x Zscaler, Team Klaude)"
-git remote add origin https://github.com/atharv-namdeo/taintgate.git
-git push -u origin HEAD --tags
-git tag -a round1-submission -m "Round 1 submission" && git push origin round1-submission
-gh repo view atharv-namdeo/taintgate --json visibility,licenseInfo   # must say PUBLIC and MIT
+gh repo view atharv-namdeo/ZeroTrust-AI --json visibility,licenseInfo,defaultBranchRef   # PUBLIC, MIT, main
+git ls-remote https://github.com/atharv-namdeo/ZeroTrust-AI                               # main and refs/tags/round1-submission
 ```
-If the repo name is taken, use another name and update the URL in `docs/submission/proposal/proposal.html`
-(search `github.com/atharv-namdeo/taintgate`), `README.md`, then rebuild the PDF with `docs/submission/proposal/build.sh`.
+Work from a normal clone of that repo for the remaining steps. If you change anything, commit, push, and move the tag
+(`git tag -f round1-submission && git push -f origin round1-submission`), then re-run the Bronze proof at that commit.
 
 ## 3. Docker: build and reproduce Bronze exactly as judges do (MOST IMPORTANT; failure means not shortlisted)
 Follow `README.md` ("judging container") and `docs/broker-contract.md` section 8:
@@ -89,9 +87,9 @@ Upload it (YouTube unlisted or Drive "anyone with the link") and keep the URL.
 ## 7. Package and submit
 ```bash
 git status   # must be clean; the judged commit is the tagged one
-REPO_URL=https://github.com/atharv-namdeo/taintgate DEMO_VIDEO_URL=<video url> \
+REPO_URL=https://github.com/atharv-namdeo/ZeroTrust-AI DEMO_VIDEO_URL=<video url> \
   TAINTGATE_AUDIT_PATH=<audit.jsonl from the docker bronze run> scripts/bronze_proof.sh
-REPO_URL=https://github.com/atharv-namdeo/taintgate DEMO_VIDEO_URL=<video url> STRICT=1 scripts/package_submission.sh
+REPO_URL=https://github.com/atharv-namdeo/ZeroTrust-AI DEMO_VIDEO_URL=<video url> STRICT=1 scripts/package_submission.sh
 ```
 Convert `Supplementary_Materials_Index.md` to one PDF (or Google Doc) and put it in `dist/techfest_submission/`. Upload
 that folder to Google Drive, set "Anyone with the link can view", open the link in a private window to confirm, and

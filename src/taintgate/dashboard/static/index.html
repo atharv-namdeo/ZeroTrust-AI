@@ -81,7 +81,8 @@ input[type=search]{min-width:170px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);border-bottom:1px solid var(--border);z-index:1;white-space:nowrap}
 td{padding:6px 10px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);vertical-align:middle;white-space:nowrap}
-td.reason{white-space:normal;color:var(--muted);min-width:240px;max-width:520px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+td.reason{white-space:normal;color:var(--muted);min-width:240px;max-width:520px}
+td.reason .rtxt{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;max-height:2.7em}
 tr.rec{cursor:pointer;box-shadow:inset 4px 0 0 var(--rc,transparent)}
 tr.rec:hover,tr.rec[aria-selected=true]{background:var(--panel2)}
 tr.rec.d-ALLOW{--rc:var(--allow)}tr.rec.d-MONITOR{--rc:var(--monitor)}tr.rec.d-STEP_UP{--rc:var(--step)}tr.rec.d-BLOCK{--rc:var(--block)}
@@ -644,7 +645,7 @@ function rowFor(r) {
     h('td', {}, isCall(r) ? badge(d) : h('span', { class: 'badge b-EVENT' }, 'EVENT: ' + str(r.event))),
     h('td', { class: 'c-class' }, isCall(r) ? clsChip(clsOf(r)) : null),
     h('td', { class: 'mono c-run', text: short(str(r.run_id), 12) || '' }),
-    h('td', { class: 'reason', title: str(r.reason), text: str(r.reason) }),
+    h('td', { class: 'reason', title: str(r.reason) }, h('div', { class: 'rtxt', text: str(r.reason) })),
   );
   return tr;
 }

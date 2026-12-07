@@ -1,5 +1,8 @@
 # TaintGate
 
+**Team Klaude (Team ID TM-3225D448190)** · Techfest 2026-27, IIT Bombay x Zscaler · MIT licence
+
+
 **Every call looks legal. The flow isn't.**
 
 TaintGate is a security broker that sits between AI agents and the tools they use. Each tool call goes through it

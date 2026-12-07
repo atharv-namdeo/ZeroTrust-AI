@@ -9,7 +9,7 @@
 
 <h1>TaintGate: an information-flow-control broker for AI agents</h1>
 <div class="tag">Every call looks legal. The flow isn't.</div>
-<p class="meta">Techfest 2026-27 x Zscaler ZeroTrust AI, Round 1 technical proposal &middot; Team <span class="ph">[TEAM NAME]</span> &middot; Repo <span class="ph">[REPO URL @ COMMIT SHA]</span> &middot; MIT licence</p>
+<p class="meta">Techfest 2026-27 x Zscaler ZeroTrust AI, Round 1 technical proposal &middot; Team Klaude (Team ID TM-3225D448190) &middot; Repo github.com/atharv-namdeo/taintgate @ tag round1-submission &middot; MIT licence</p>
 
 <h2>1. Problem and key insight</h2>
 <p>The brief asks: <i>can this agent do this action on this resource right now, and can we enforce, explain and prove it?</i> Agents read text written by outsiders (tickets, invoices, alerts, vendor documents, web pages), so any of them can be hijacked. In the attacks that matter, <b>every individual call is legal</b>: the agent is allowed to read a ticket, read vendor data and send email. What is illegal is the <b>flow</b>. Wording can be paraphrased, encoded or split, but to cause harm an attacker must either (a) move classified data to an untrusted sink, or (b) make a privileged action that untrusted content asked for. TaintGate enforces those two invariants at the MCP proxy, so a decision depends on <b>where data came from and where it is going, not on how the text is worded</b>. Per-call text classifiers and static allowlists cannot do this: an action such as "make this bucket public" or "email this address" carries no secret and no suspicious string.</p>

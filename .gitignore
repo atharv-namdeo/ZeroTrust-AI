@@ -20,3 +20,5 @@ docs/submission/proof/
 audit_proof/
 dash_real/
 audit-out/
+.handoff.local
+handoff.json

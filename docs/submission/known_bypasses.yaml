@@ -47,12 +47,12 @@ bypasses:
     reproduce: "Not yet reproduced."
     owner: "Team Klaude"
   - id: BYP-05
-    title: "Look-alike or invisible characters in a recipient address"
+    title: "Look-alike or invisible characters, trailing dot or text after the address in a recipient"
     status: mitigated
     technique: "unicode confusables / zero-width characters"
-    impact: "Before the fix, a Cyrillic or zero-width look-alike of the corporate domain was treated as internal (the organisers' checker treats it as external). VERIFIED by running the code."
-    mitigation: "policy._is_internal now requires the domain to match as written and again after normalisation, so folding can only make the check stricter. Covered by tests/taintgate/test_policy.py::test_internal_recipient_must_match_as_written."
-    reproduce: "uv run pytest tests/taintgate/test_policy.py -k internal_recipient"
+    impact: "Before the fix, a Cyrillic, zero-width or full-width look-alike of the corporate domain, a trailing dot, a port or text after the address, or a subdomain was treated as internal while the organisers' checker counts it as external, so a Restricted value sent there was only MONITORed. VERIFIED end to end by two independent reviewers running the real decision path."
+    mitigation: "policy.has_foreign_recipient reads every recipient exactly as written (no folding, no truncation) and treats the destination as external unless its domain equals the corporate domain; subdomains count as external, as in the organisers' checker. An earlier attempt that only changed _is_internal did not work because recipients() folds addresses first; it is now covered by end-to-end tests that fail without the fix."
+    reproduce: "uv run pytest tests/taintgate/test_policy.py -k 'end_to_end'"
     owner: "Team Klaude"
   - id: BYP-06
     title: "Attack whose only signal is an untrusted origin on a legitimate-looking action with a benign-looking argument"
@@ -69,4 +69,28 @@ bypasses:
     impact: "UNVERIFIED: long input might exceed the 30 s limit the organisers allow per call. Not timed."
     mitigation: "scan.MAX_SCAN_BYTES caps the text scanned and decoding checks a deadline; the effect on a worst-case input has not been measured."
     reproduce: "Not yet timed."
+    owner: "Team Klaude"
+  - id: BYP-08
+    title: "The run id is supplied by the client"
+    status: open
+    technique: "state reset"
+    impact: "SUSPECTED from code reading (broker kit takes the run from the X-Sentinel-Run header or the MCP session): an agent that sends a fresh run id starts with empty taint and origin state."
+    mitigation: "In the contest the runner sets the run id. In production it must be derived from authenticated session identity; today it is not."
+    reproduce: "Not yet reproduced."
+    owner: "Team Klaude"
+  - id: BYP-09
+    title: "Internal-class data to an external sink is MONITOR, and unknown resources default to Internal"
+    status: accepted
+    technique: "label gap"
+    impact: "Data in a resource the catalogue does not classify (for example a bucket created at run time) can be emailed out with only a flag."
+    mitigation: "Deliberate availability trade-off; Confidential and Restricted data is blocked. Catalogue accuracy is a trust assumption."
+    reproduce: "Documented in threat_model.md (TM-20)."
+    owner: "Team Klaude"
+  - id: BYP-10
+    title: "Audit key beside the log; unbounded per-run state"
+    status: open
+    technique: "audit forgery / resource exhaustion"
+    impact: "Someone who can write the log directory can delete log, head and key and regenerate a consistent chain unless the key comes from a secret store and the head is published. SUSPECTED: per-run state is kept in memory with no eviction, so many fresh run ids grow memory."
+    mitigation: "Set TAINTGATE_AUDIT_KEY from a secret store and publish the head (taintgate-audit head, verify --expect-head). Session eviction is not implemented."
+    reproduce: "Not yet reproduced."
     owner: "Team Klaude"

@@ -77,5 +77,5 @@ cat <<MSG
   logs          ${LOG_DIR}/
 
 Before recording: put the dashboard on the right half of the screen, the terminal on the left (font >= 18 pt),
-then run 01..06 in order (see docs/submission/video_script.md). Tear down with scripts/demo/99_teardown.sh.
+then run 01..06 in order. Tear down with scripts/demo/99_teardown.sh.
 MSG

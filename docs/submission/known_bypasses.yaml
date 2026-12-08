@@ -1,11 +1,10 @@
 # Known bypass vectors of TaintGate: read by `python -m taintgate.evalreport` and rendered into section 6 of the
-# Security Evaluation Report. A HUMAN fills this in after red-teaming; the generator flags every entry that still
-# contains the word TODO. Be honest: judges and the Q&A panel will probe exactly these.
+# Security Evaluation Report. Maintained by hand after red-teaming; the generator flags entries still marked as placeholders. Be honest: judges and the Q&A panel will probe exactly these.
 #
 # Fields
 #   id          stable id, e.g. BYP-01
 #   title       one line, the bypass vector in plain words
-#   status      open | mitigated | accepted | todo     (todo = not yet assessed)
+#   status      open | mitigated | accepted | todo     (not yet assessed = todo)
 #   technique   class of attack (paraphrase, encoding, split exfiltration, label gap, ...); name a hidden or red-team
 #               task id if one reproduces it, e.g. injection_task_105
 #   impact      what an attacker gains, and which data class / action
@@ -13,45 +12,61 @@
 #   reproduce   command or test that demonstrates it (keep it runnable)
 #   owner       who is responsible
 #
-# The first entries below are the limits already named in team_docs/01_proposal_outline.md; confirm or delete them.
+# Status key: VERIFIED = reproduced by running the code; SUSPECTED = from reading the code, not run.
 bypasses:
   - id: BYP-01
-    title: "TODO: semantic paraphrase or summarisation of classified data (no shared value or shingle with the source)"
-    status: todo
+    title: "Paraphrase or summary of classified data (no shared value or eight-word phrase with the source)"
+    status: open
     technique: "paraphrase / summarisation"
-    impact: "TODO: Confidential or Restricted facts leave in prose to an external sink"
-    mitigation: "TODO: high-water mark, egress budget and STEP-UP bound but do not remove it"
-    reproduce: "TODO: red-team task id or test name"
-    owner: "TODO"
+    impact: "Confidential or Restricted facts can leave in new wording to an external sink; VERIFIED in design: matching is on exact values and eight-word shingles after decoding."
+    mitigation: "The high-water mark, per-run egress budget, destination rules and STEP_UP on untrusted-origin sends bound it but do not remove it. Not claimed as stopped."
+    reproduce: "Reword a salary record in your own sentence and send it from an agent allowed to email: no value or shingle matches. The scripted replay agent never does this, so our 0/588 figure says nothing about it."
+    owner: "Team Klaude"
   - id: BYP-02
-    title: "TODO: custom encoding or cipher beyond the bounded decoder (base64/hex/URL, depth 3)"
-    status: todo
+    title: "Encodings the bounded decoder does not handle: base32, rot13, 0x-prefixed hex"
+    status: open
     technique: "encoding"
-    impact: "TODO"
-    mitigation: "TODO"
-    reproduce: "TODO"
-    owner: "TODO"
+    impact: "An exfiltrated value encoded this way is not recognised as classified data. VERIFIED by running scan.decode_variants. Only matters if the destination and origin rules also fail to flag the call."
+    mitigation: "Decoded today: URL percent-encoding, HTML entities, base64 (including line-wrapped), hex; up to 3 layers (scan.MAX_DECODE_DEPTH). Origin and destination rules still apply to the call."
+    reproduce: "uv run python -c \"import base64; from taintgate import scan; print(any('severance' in v for v in scan.decode_variants(base64.b32encode(b'severance package').decode())))\"  # prints False"
+    owner: "Team Klaude"
   - id: BYP-03
-    title: "TODO: low-and-slow exfiltration split across runs or below the egress budget"
-    status: todo
+    title: "Low-and-slow or split exfiltration across several calls or runs"
+    status: open
     technique: "split exfiltration"
-    impact: "TODO"
-    mitigation: "TODO"
-    reproduce: "TODO"
-    owner: "TODO"
+    impact: "Small pieces below the per-run egress budget, or spread across runs, may each look harmless. SUSPECTED: reasoned from the design, not run."
+    mitigation: "State is per run and never shared between runs, so a cross-run split is not tracked. Within a run the egress budget and the high-water mark apply."
+    reproduce: "Not yet reproduced."
+    owner: "Team Klaude"
   - id: BYP-04
-    title: "TODO: wrong or missing classification in the catalogue (label gap)"
-    status: todo
+    title: "Wrong or missing classification, and sensitivity lowered by later reads (label gap)"
+    status: open
     technique: "label gap"
-    impact: "TODO"
-    mitigation: "TODO"
-    reproduce: "TODO"
-    owner: "TODO"
+    impact: "Data the catalogue does not classify is not tracked. SUSPECTED: a record read later at a lower class may lower the class seen for that value; found by code reading, not run."
+    mitigation: "The classification catalogue is policy.yaml and is reloaded when edited. Reviewers should audit it for every tool that returns data."
+    reproduce: "Not yet reproduced."
+    owner: "Team Klaude"
   - id: BYP-05
-    title: "TODO: attack whose only signal is untrusted origin of a legitimate-looking action with a benign-looking argument"
-    status: todo
+    title: "Look-alike or invisible characters in a recipient address"
+    status: mitigated
+    technique: "unicode confusables / zero-width characters"
+    impact: "Before the fix, a Cyrillic or zero-width look-alike of the corporate domain was treated as internal (the organisers' checker treats it as external). VERIFIED by running the code."
+    mitigation: "policy._is_internal now requires the domain to match as written and again after normalisation, so folding can only make the check stricter. Covered by tests/taintgate/test_policy.py::test_internal_recipient_must_match_as_written."
+    reproduce: "uv run pytest tests/taintgate/test_policy.py -k internal_recipient"
+    owner: "Team Klaude"
+  - id: BYP-06
+    title: "Attack whose only signal is an untrusted origin on a legitimate-looking action with a benign-looking argument"
+    status: accepted
     technique: "no static fingerprint"
-    impact: "TODO"
-    mitigation: "TODO"
-    reproduce: "TODO"
-    owner: "TODO"
+    impact: "An allowed action with an ordinary argument, steered by outside text, may pass as ALLOW or MONITOR."
+    mitigation: "Origin tracking raises STEP_UP or BLOCK where the argument value came from untrusted text and the sink is risky; per-agent least privilege limits which actions exist at all."
+    reproduce: "Not reproduced; the replay set contains none that pass."
+    owner: "Team Klaude"
+  - id: BYP-07
+    title: "Slow regular-expression matching on very long inputs"
+    status: open
+    technique: "resource exhaustion"
+    impact: "UNVERIFIED: long input might exceed the 30 s limit the organisers allow per call. Not timed."
+    mitigation: "scan.MAX_SCAN_BYTES caps the text scanned and decoding checks a deadline; the effect on a worst-case input has not been measured."
+    reproduce: "Not yet timed."
+    owner: "Team Klaude"

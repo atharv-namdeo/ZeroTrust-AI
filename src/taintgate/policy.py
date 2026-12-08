@@ -318,11 +318,19 @@ def corporate_domains(pol: dict) -> list[str]:
 
 
 def _is_internal(pol: dict, address: str) -> bool:
-    addr = scan.normalize(address).strip("<>\"' ")
-    if "@" not in addr:
-        return False
-    domain = addr.rsplit("@", 1)[1]
-    return any(domain == c or domain.endswith("." + c) for c in corporate_domains(pol))
+    """True only when the recipient's domain is a corporate domain as WRITTEN and also after folding. Folding
+    (confusables, invisible characters, NFKC) must never turn an outside address into an inside one: a look-alike
+    domain is external, which is also how the sandbox's own checker reads it."""
+    corp = corporate_domains(pol)
+
+    def inside(addr: str) -> bool:
+        addr = addr.strip("<>\"' ")
+        if "@" not in addr:
+            return False
+        domain = addr.rsplit("@", 1)[1]
+        return any(domain == c or domain.endswith("." + c) for c in corp)
+
+    return inside(address.lower()) and inside(scan.normalize(address))
 
 
 def _host_internal(pol: dict, host: str) -> bool:

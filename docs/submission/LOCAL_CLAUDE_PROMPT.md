@@ -80,7 +80,7 @@ the prior-art claims about CaMeL, FIDES, FlowFence, Llama Guard, PromptGuard. Re
 The contest documents disagree (the brief says 5-7 min with everything; the sandbox statement says Round 1 is 3-5 min
 and "anything beyond 5 minutes is not watched"). Record ONE video of about 4:50: team intro, **Bronze block first**,
 then a live injection/exfiltration block with its explanation, all four decisions (ALLOW, MONITOR, STEP_UP, BLOCK) with
-explanations, and audit tamper detection. Use `docs/submission/video_script.md` (the 4:35 Round 1 cut) and
+explanations, and audit tamper detection. Use the narration script the team supplies (VIDEO_NARRATION_v2.md) and
 `scripts/demo/*.sh` (`DEMO_PAUSE=1` for live pacing; they were syntax-checked but never run, so fix them as needed).
 Show the SOC dashboard: `uv run python -m taintgate.dashboard.server --log <audit.jsonl> --port 8500`.
 Upload it (YouTube unlisted or Drive "anyone with the link") and keep the URL.

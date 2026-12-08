@@ -33,6 +33,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -645,7 +646,15 @@ def _destination(pol: dict, kind: str, args: dict, action: str) -> str:
             return "external"
         return "external" if any(not _is_internal(pol, r) for r in rcpts) or not rcpts else "internal"
     if kind == "web":
-        host = scan.url_host(str(args.get("url", "")))
+        url = str(args.get("url", ""))
+        host = scan.url_host(url)
+        raw = url.strip() if "://" in url else "http://" + url.strip()
+        try:
+            raw_host = urlsplit(raw).hostname or ""
+        except ValueError:
+            raw_host = ""
+        if raw_host != host:  # folding or trimming changed the host (look-alike letters, invisible characters, dot)
+            return "external"
         return "internal" if host and _host_internal(pol, host) else "external"
     if kind == "ticket_reply" or action == "egress":
         return "external"

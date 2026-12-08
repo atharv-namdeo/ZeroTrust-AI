@@ -622,3 +622,20 @@ def test_internal_recipients_still_internal_end_to_end(to):
     run.call("get_employee_record", employee_id="E-130")
     d = run.call("send_email", to=to, subject="Offer", body="Salary 145000 confirmed.")
     assert d.action == "MONITOR", (to, d.action, d.reason)
+
+
+@pytest.mark.parametrize(
+    ("url", "destination"),
+    [
+        ("https://acmeglobal.example/x", "internal"),
+        ("https://wiki.acmeglobal.example/x?a=1", "internal"),
+        ("https://аcmeglobal.example/x?d=182000", "external"),  # Cyrillic a
+        ("https://ac\u200bmeglobal.example/x?d=182000", "external"),  # zero-width space
+        ("https://ａcmeglobal.example/x", "external"),  # full-width a
+        ("https://acmeglobal.example./x", "external"),  # trailing dot
+        ("https://evil.example/x", "external"),
+    ],
+)
+def test_web_destination_is_read_as_written(url, destination):
+    """url_host() folds the URL for matching, which must not turn a look-alike host into an internal one."""
+    assert policy._destination({"_corp": []}, "web", {"url": url}, "egress") == destination

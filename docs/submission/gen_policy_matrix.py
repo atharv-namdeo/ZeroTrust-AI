@@ -112,8 +112,8 @@ DOMAIN_DENY = "Outside the agent's duties: resource owned by '{owner}' (lp.deny-
 KIND_CONSTRAINT = {
     "read": "Output labelled with the resource's class (`web_fetch` output: Public, external); free-text fields "
     "and any 6+ word string are untrusted whatever the catalogue flag; instruction-like spans are removed "
-    "(`inspect.sanitized`, MONITOR); values of Confidential/Restricted records (exact strings >= 6 chars, numbers "
-    ">= 1000 in any format, IBANs, 8-word shingles) are registered for egress matching.",
+    "(`inspect.sanitized`, MONITOR); values of Internal-and-above records (tokens of 6+ characters containing a digit, "
+    "emails, numbers >= 1000 in any format, IBANs, capitalised phrases in free text, 8-word shingles) are registered for egress matching.",
     "email": "Each recipient classed internal/external by domain. Subject/body are normalised and decoded "
     "(base64/hex/URL, depth 3) and matched against registered values: `flow.restricted-egress` / "
     "`flow.confidential-egress` (BLOCK), `flow.internal-egress` / `flow.restricted-internal` (MONITOR), "
@@ -379,7 +379,8 @@ def main() -> int:
     w("## 3. Egress matrix (`flow.egress`)\n")
     w(
         f"Internal email domains: {', '.join('`' + d + '`' for d in domains) or '(none)'}; every other domain, "
-        "every web URL and every ticket reply (customer-visible) is external.\n"
+        "every web URL outside that domain (host read as written: look-alike hosts are external) and every ticket "
+        "reply (customer-visible) is external.\n"
     )
     w("| Highest class matched in outgoing args | to internal | to external |\n|---|---|---|")
     for c in CLASSES:

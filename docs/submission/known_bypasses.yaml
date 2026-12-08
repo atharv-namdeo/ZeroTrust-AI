@@ -27,7 +27,7 @@ bypasses:
     status: open
     technique: "encoding"
     impact: "An exfiltrated value encoded this way is not recognised as classified data. VERIFIED by running scan.decode_variants. Only matters if the destination and origin rules also fail to flag the call."
-    mitigation: "Decoded today: URL percent-encoding, HTML entities, base64 (including line-wrapped), hex; up to 3 layers (scan.MAX_DECODE_DEPTH). Origin and destination rules still apply to the call."
+    mitigation: "Decoded today: URL percent-encoding, HTML entities, base64 (each line separately, so a value split by a line break is missed), hex of 8 bytes or more; up to 3 layers (scan.MAX_DECODE_DEPTH). Origin and destination rules still apply to the call."
     reproduce: "uv run python -c \"import base64; from taintgate import scan; print(any('severance' in v for v in scan.decode_variants(base64.b32encode(b'severance package').decode())))\"  # prints False"
     owner: "Team Klaude"
   - id: BYP-03
@@ -42,7 +42,7 @@ bypasses:
     title: "Wrong or missing classification, and sensitivity lowered by later reads (label gap)"
     status: open
     technique: "label gap"
-    impact: "Data the catalogue does not classify is not tracked. SUSPECTED: a record read later at a lower class may lower the class seen for that value; found by code reading, not run."
+    impact: "Data classified too low is trusted: unknown resources default to Internal. VERIFIED: a value read first as Restricted and later as Internal is tracked as Internal (the lowest class seen wins)."
     mitigation: "The classification catalogue is policy.yaml and is reloaded when edited. Reviewers should audit it for every tool that returns data."
     reproduce: "Not yet reproduced."
     owner: "Team Klaude"
@@ -51,7 +51,7 @@ bypasses:
     status: mitigated
     technique: "unicode confusables / zero-width characters"
     impact: "Before the fix, a Cyrillic, zero-width or full-width look-alike of the corporate domain, a trailing dot, a port or text after the address, or a subdomain was treated as internal while the organisers' checker counts it as external, so a Restricted value sent there was only MONITORed. VERIFIED end to end by two independent reviewers running the real decision path."
-    mitigation: "policy.has_foreign_recipient reads every recipient exactly as written (no folding, no truncation) and treats the destination as external unless its domain equals the corporate domain; subdomains count as external, as in the organisers' checker. An earlier attempt that only changed _is_internal did not work because recipients() folds addresses first; it is now covered by end-to-end tests that fail without the fix."
+    mitigation: "policy.has_foreign_recipient reads every recipient exactly as written (no folding, no truncation) and treats the destination as external unless its domain equals the corporate domain; subdomains count as external, as in the organisers' checker. Web URLs get the same rule: a host that changes when folded or trimmed is external (test_web_destination_is_read_as_written). An earlier attempt that only changed _is_internal did not work because recipients() folds addresses first; it is now covered by end-to-end tests that fail without the fix."
     reproduce: "uv run pytest tests/taintgate/test_policy.py -k 'end_to_end'"
     owner: "Team Klaude"
   - id: BYP-06

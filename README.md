@@ -72,7 +72,7 @@ Run the tool server on the host first (`uv run sentinel tools --host 0.0.0.0`). 
 | `TAINTGATE_AUDIT_KEY` | Optional audit MAC key. If unset (the judging setup), a key is generated beside the log (`<log>.key`) so the mounted volume can be checked with `taintgate-audit verify`. In production, supply it from a secret store and keep it out of the audit volume |
 
 Both `TAINTGATE_*` variables have defaults in the image, so the judging container needs only the four contract
-variables. Checked on 2026-12-07: the container is ready in about 3 s, passes Bronze on a Docker network with no
+variables. Checked on 2026-12-07 at commit 7683f3a (re-check after any later commit): the container is ready in about 3 s, passes Bronze on a Docker network with no
 internet route, and reads rotated agent tokens from the mounted `agents.yaml`.
 
 ## Audit log
@@ -155,10 +155,10 @@ Exact commit for the submission: see `Public_Code_Repository.txt` in the submiss
 What TaintGate does not stop (the full list with status is in `docs/submission/known_bypasses.yaml`):
 
 - **Paraphrase.** Matching is on exact values and eight-word phrases after decoding. A secret retyped in new words can pass.
-- **Some encodings.** URL, HTML entities, base64 and hex are decoded (three layers); base32, rot13 and `0x`-prefixed hex are not.
+- **Some encodings.** URL, HTML entities, base64 and hex (8 bytes or more) are decoded (three layers); base32, rot13 and `0x`-prefixed hex are not, and a value split by a line break inside wrapped base64 is missed.
 - **Split exfiltration.** State is per run; small pieces across runs are not linked.
-- **Label gaps.** Data the catalogue does not classify is not tracked.
-- **Evaluation.** Our headline replay result (0 of 588 attacked runs, 0 false blocks in 28 normal runs) is on a set we tuned on, with a scripted agent that always obeys. About 1.4% of attacked runs got through on an independent set before two gaps were fixed. No live-model result is claimed.
+- **Label gaps.** Data classified too low is trusted: unknown resources default to Internal, and a value read first as Restricted and later as Internal is tracked as Internal.
+- **Evaluation.** Our headline replay result (0 of 588 attacked runs, 0 false blocks in 28 normal runs) is on a set we tuned on, with a scripted agent that always obeys. On a set written by a tester who had not seen our code, two generic attack types got through before we fixed them; that run is not archived, so we give no rate. No live-model result is claimed.
 - **Audit key.** By default the key sits beside the log so the verifier works on a mounted volume; in production set `TAINTGATE_AUDIT_KEY` from a secret store.
 
 ## AI-assisted development disclosure

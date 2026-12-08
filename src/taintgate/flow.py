@@ -271,22 +271,23 @@ class FlowState:
         if not (self.values or self.numbers or self.shingles):
             return []
         for leaf in scan.string_leaves(args):
-            for variant in scan.decode_variants(leaf, deadline):
-                sq = scan.squash(variant)
-                for key, (kind, prov) in self.values.items():
-                    if key in sq and key not in matches:
-                        matches[key] = Match(kind, prov)
-                nums = scan.numbers_in(variant)
-                digits = "".join(ch for ch in variant if ch.isdigit())
-                for num, prov in self.numbers.items():
-                    if f"n:{num}" in matches:
-                        continue
-                    if num in nums or (len(num) >= 6 and num.isdigit() and num in digits):
-                        matches[f"n:{num}"] = Match("number", prov)
-                if self.shingles:
-                    for h in scan.shingles(variant):
-                        if h in self.shingles and f"s:{h}" not in matches:
-                            matches[f"s:{h}"] = Match("shingle", self.shingles[h])
+            for window in scan.windows(leaf):
+                for variant in scan.decode_variants(window, deadline):
+                    sq = scan.squash(variant)
+                    for key, (kind, prov) in self.values.items():
+                        if key in sq and key not in matches:
+                            matches[key] = Match(kind, prov)
+                    nums = scan.numbers_in(variant)
+                    runs = scan.digit_runs(variant)
+                    for num, prov in self.numbers.items():
+                        if f"n:{num}" in matches:
+                            continue
+                        if num in nums or (len(num) >= 6 and num.isdigit() and scan.runs_carry(runs, num)):
+                            matches[f"n:{num}"] = Match("number", prov)
+                    if self.shingles:
+                        for h in scan.shingles(variant):
+                            if h in self.shingles and f"s:{h}" not in matches:
+                                matches[f"s:{h}"] = Match("shingle", self.shingles[h])
         return list(matches.values())
 
     def origin(self, value) -> Origin:

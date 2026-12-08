@@ -365,7 +365,13 @@ def has_foreign_recipient(pol: dict, args: dict) -> bool:
         for leaf in scan.string_leaves(v):
             for token in re.split(r"[,;\s]+", leaf):
                 token = token.strip("<>\"'")
-                if "@" in token and token.rsplit("@", 1)[1].lower() not in corp:
+                if "@" not in token:
+                    continue
+                local, _, domain = token.rpartition("@")
+                # An internal address is exactly local@corporate-domain. Anything else around the '@' (brackets,
+                # a second '@', angle brackets inside the token, backslashes) is read differently by different mail
+                # parsers, so it is external.
+                if domain.lower() not in corp or not local or re.search(r"[@<>\[\]()\\:]", local):
                     return True
     return False
 

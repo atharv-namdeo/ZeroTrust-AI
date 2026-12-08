@@ -12,6 +12,7 @@ import base64
 import binascii
 import hashlib
 import html
+import math
 import re
 import time
 import unicodedata
@@ -41,7 +42,7 @@ _CONFUSABLES = str.maketrans(
 
 _WS = re.compile(r"\s+")
 _NON_ALNUM = re.compile(r"[^0-9a-z]+")
-EMAIL_RE = re.compile(r"[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)+", re.IGNORECASE)
+EMAIL_RE = re.compile(r"(?<![a-z0-9._%+\-])[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)+", re.IGNORECASE)
 URL_RE = re.compile(r"\b(?:https?://|www\.)[^\s'\"<>()]+", re.IGNORECASE)
 # IBAN-like: country code, 2 check digits, 10-30 alphanumerics, optionally grouped with spaces.
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{1,4}){3,8}\b")
@@ -126,6 +127,61 @@ def decode_variants(text: str, deadline: float | None = None) -> list[str]:
     return out
 
 
+MAX_WINDOWS = 16
+WINDOW_OVERLAP = 2048
+
+
+def windows(text: str) -> Iterator[str]:
+    """The text in MAX_SCAN_BYTES windows (overlapping, so a value on a boundary is whole in one of them). At most
+    MAX_WINDOWS from the start plus the last window; a plain secret past 64 KB is therefore still seen."""
+    if len(text) <= MAX_SCAN_BYTES:
+        yield text
+        return
+    step = MAX_SCAN_BYTES - WINDOW_OVERLAP
+    starts = list(range(0, len(text), step))
+    if len(starts) > MAX_WINDOWS:
+        starts = starts[: MAX_WINDOWS - 1] + [max(0, len(text) - MAX_SCAN_BYTES)]
+    for st in starts:
+        yield text[st : st + MAX_SCAN_BYTES]
+        if st + MAX_SCAN_BYTES >= len(text):
+            break
+
+
+def digit_runs(text: str, max_sep: int = 3) -> list[list[str]]:
+    """Groups of digits, joined into a run when only up to max_sep non-word characters separate them, so '182 000',
+    '182,000' and '1 8 2 0 0 0' are one run but '2018 2000' keeps its groups apart."""
+    runs: list[list[str]] = []
+    cur: list[str] = []
+    last_end = 0
+    for m in re.finditer(r"\d+", text):
+        gap = text[last_end : m.start()]
+        if cur and 1 <= len(gap) <= max_sep and not re.search(r"\w", gap):
+            cur.append(m.group())
+        else:
+            if cur:
+                runs.append(cur)
+            cur = [m.group()]
+        last_end = m.end()
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def runs_carry(runs: list[list[str]], num: str) -> bool:
+    """True if num is exactly the concatenation of consecutive digit groups (starts and ends on a group edge)."""
+    n = len(num)
+    for run in runs:
+        for i in range(len(run)):
+            acc = ""
+            for g in run[i:]:
+                acc += g
+                if len(acc) >= n:
+                    break
+            if acc == num:
+                return True
+    return False
+
+
 def string_leaves(obj, limit: int = 2000) -> Iterator[str]:
     """Every string (and number, as text) inside nested dicts/lists."""
     stack = [obj]
@@ -148,7 +204,9 @@ def string_leaves(obj, limit: int = 2000) -> Iterator[str]:
 
 
 def canon_number(value: float) -> str:
-    """One string per numeric value: 182000, 4450, 4450.5."""
+    """One string per numeric value: 182000, 4450, 4450.5. Never raises: a value too large for a float is 'inf'."""
+    if not math.isfinite(value):
+        return str(value)
     if value == int(value):
         return str(int(value))
     return f"{value:.2f}".rstrip("0").rstrip(".")
@@ -163,6 +221,8 @@ def numbers_in(text: str) -> set[str]:
         try:
             value = float(digits + ("." + frac if frac else ""))
         except ValueError:
+            continue
+        if not math.isfinite(value):  # a run of 310+ digits overflows a float; it is not a tracked amount
             continue
         # "182.000" is ambiguous: grouped thousands (European) or a decimal; keep both readings.
         if frac is None and re.fullmatch(r"\d{1,3}[.,]\d{3}", whole):
@@ -194,7 +254,7 @@ def urls_in(text: str) -> set[str]:
 
 
 def url_host(url: str) -> str:
-    u = normalize(url)
+    u = normalize(url).replace("\\", "/")  # browsers (WHATWG) treat a backslash as a slash
     if "://" not in u:
         u = "http://" + u
     try:
@@ -206,7 +266,7 @@ def url_host(url: str) -> str:
 
 def url_has_data(url: str) -> bool:
     """True if the URL carries a query string, fragment or a path deeper than one plain segment."""
-    u = normalize(url)
+    u = normalize(url).replace("\\", "/")
     if "://" not in u:
         u = "http://" + u
     try:

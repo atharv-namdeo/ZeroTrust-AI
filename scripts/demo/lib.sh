@@ -10,7 +10,7 @@
 #
 #   Layout it creates (all under runs/, which is git-ignored):
 #     runs/demo/audit/audit.jsonl (+ .head)   the broker's audit log for the demo
-#     runs/demo/audit.key.hex                 DEMO-ONLY HMAC key (production: KMS / secret store, see qa_prep.md)
+#     runs/demo/audit.key.hex                 DEMO-ONLY HMAC key (production: KMS / secret store via TAINTGATE_AUDIT_KEY)
 #     runs/demo/logs/*.log, runs/demo/pids/*  service logs and pid files (00_setup / 99_teardown)
 #     runs/demo/tamper/                       working copies for 04_tamper.sh (the live log is never modified)
 #     runs/replay/<ts>/<suite>/               `sentinel check` results (default --logdir)

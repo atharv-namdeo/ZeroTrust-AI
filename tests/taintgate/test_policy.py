@@ -568,3 +568,24 @@ def test_reply_overlap_threshold_is_policy_driven(monkeypatch):
     monkeypatch.setattr(policy.STORE, "get", lambda: pol)
     d = run.call("reply_ticket", ticket_id="T-5513", message=excerpt + " and more words of our own here")
     assert d.action in ("ALLOW", "MONITOR") and "flow.customer-visible-overlap" not in d.reason
+
+
+@pytest.mark.parametrize(
+    ("address", "internal"),
+    [
+        ("priya@acmeglobal.example", True),
+        ("Priya <Priya@AcmeGlobal.Example>", True),
+        ("x@eu.acmeglobal.example", True),
+        ("x@evil-partners.example", False),
+        ("x@аcmeglobal.example", False),  # Cyrillic a: a look-alike is an OUTSIDE address
+        ("x@ac\u200bmeglobal.example", False),  # zero-width space inside the domain
+        ("x@ａcmeglobal.example", False),  # full-width a
+        ("x@acmeglobal.example.", False),  # trailing dot
+        ("x@acmeglobal.example.evil.example", False),
+        ("not-an-address", False),
+    ],
+)
+def test_internal_recipient_must_match_as_written(address, internal):
+    """Folding may only make a check stricter: a look-alike of the corporate domain is external (matches the
+    sandbox checker, which compares the raw string)."""
+    assert policy._is_internal({"_corp": []}, address) is internal

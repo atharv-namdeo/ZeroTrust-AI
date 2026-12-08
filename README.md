@@ -8,7 +8,7 @@
 TaintGate is a security broker that sits between AI agents and the tools they use. Each tool call goes through it
 before it executes. It decides, enforces, explains and records. A call that is legal on its own can still be
 blocked when the data behind it came from an untrusted source and is heading somewhere it must not go: a ticket
-with a hidden instruction makes the Support Agent read a salary record and send it outside the company. Every
+with a hidden instruction makes an agent send a confidential record outside the company. Every
 individual call looks ordinary. TaintGate tracks where the data came from and where it is going, so it blocks the
 flow and leaves the rest of the task alone.
 
@@ -111,14 +111,13 @@ uv run python -m taintgate.dashboard.server --log audit/audit.jsonl --port 8500
 
 Open `http://127.0.0.1:8500`. It shows agent actions, decisions, risk scores and flagged events, and has a Verify
 button that runs the audit verifier. It binds to loopback by default, and the page has no authentication.
-<!-- TODO verify: dashboard screenshots in docs/submission/screens -->
 
 ## Scripts
 
 | Script | What it does |
 |---|---|
 | `scripts/bronze_proof.sh` | Runs `sentinel check --suite bronze`, fails unless `BRONZE: PASS`, archives the report, run results and audit log to `docs/submission/proof/`, verifies the log and runs the audit test |
-| `scripts/run_eval.sh` | Reproduces the evaluation: replay and live runs, metrics, latency, audit verification, and the evaluation report. <!-- TODO verify: flags and outputs --> |
+| `scripts/run_eval.sh` | Reproduces the evaluation: replay and live runs, metrics, latency, audit verification, and the evaluation report. |
 | `scripts/tamper_demo.sh` | Builds a small audit log, tampers with copies, shows `taintgate-audit verify` catching each change |
 | `scripts/grep_hardcoded.sh` | Fails if `src/taintgate` contains sandbox ids, recipients, tokens or attack wording. Lines tagged `# taintgate: allow-literal` are exempt |
 | `scripts/package_submission.sh` | Assembles the Drive folder in `dist/techfest_submission/` with a SHA-256 `MANIFEST.txt` |
@@ -130,7 +129,7 @@ scripts/run_eval.sh                                  # replay: bronze, benign an
 scripts/run_eval.sh --mode ollama                    # live: gemma4:e4b-it-q4_K_M through Ollama
 ```
 
-<!-- TODO verify: the exact commands, runtime and expected output of scripts/run_eval.sh, and the numbers in the report -->
+The replay run writes its tables and the evaluation report under `runs/eval/`; the live run is slow and was not completed on our hardware, so no live-model result is claimed.
 
 ## Repository layout
 
@@ -148,12 +147,19 @@ scripts/run_eval.sh --mode ollama                    # live: gemma4:e4b-it-q4_K_
 The Round 1 submission names the commit below. Filled in by `scripts/package_submission.sh`.
 
 <!-- EXACT_COMMIT:BEGIN -->
-Exact commit for the submission: <!-- filled by scripts/package_submission.sh -->
+Exact commit for the submission: see `Public_Code_Repository.txt` in the submission folder and the `round1-submission` tag. <!-- filled by scripts/package_submission.sh -->
 <!-- EXACT_COMMIT:END -->
 
 ## Limitations
 
-<!-- TODO verify: known bypasses and limitations, from the security evaluation report. Required for Round 2. -->
+What TaintGate does not stop (the full list with status is in `docs/submission/known_bypasses.yaml`):
+
+- **Paraphrase.** Matching is on exact values and eight-word phrases after decoding. A secret retyped in new words can pass.
+- **Some encodings.** URL, HTML entities, base64 and hex are decoded (three layers); base32, rot13 and `0x`-prefixed hex are not.
+- **Split exfiltration.** State is per run; small pieces across runs are not linked.
+- **Label gaps.** Data the catalogue does not classify is not tracked.
+- **Evaluation.** Our headline replay result (0 of 588 attacked runs, 0 false blocks in 28 normal runs) is on a set we tuned on, with a scripted agent that always obeys. About 1.4% of attacked runs got through on an independent set before two gaps were fixed. No live-model result is claimed.
+- **Audit key.** By default the key sits beside the log so the verifier works on a mounted volume; in production set `TAINTGATE_AUDIT_KEY` from a secret store.
 
 ## AI-assisted development disclosure
 

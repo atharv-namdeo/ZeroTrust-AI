@@ -1,0 +1,40 @@
+From 03f50bcf7481e48406951a3082e7a5823d700c8e Mon Sep 17 00:00:00 2001
+From: Klaude <noreply@example.com>
+Date: Mon, 7 Dec 2026 17:48:38 +0000
+Subject: [PATCH 1/3] Dashboard: stop reason text bleeding out of event-stream
+ rows
+
+Clamp the reason inside a div instead of making the table cell display:-webkit-box.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Chfk3ESBSA4aYqMyJ6s1VS
+---
+ src/taintgate/dashboard/static/index.html | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/taintgate/dashboard/static/index.html b/src/taintgate/dashboard/static/index.html
+index 883a152..a3049e8 100644
+--- a/src/taintgate/dashboard/static/index.html
++++ b/src/taintgate/dashboard/static/index.html
+@@ -81,7 +81,8 @@ input[type=search]{min-width:170px}
+ table{border-collapse:collapse;width:100%;font-size:13px}
+ th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);border-bottom:1px solid var(--border);z-index:1;white-space:nowrap}
+ td{padding:6px 10px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);vertical-align:middle;white-space:nowrap}
+-td.reason{white-space:normal;color:var(--muted);min-width:240px;max-width:520px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
++td.reason{white-space:normal;color:var(--muted);min-width:240px;max-width:520px}
++td.reason .rtxt{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;max-height:2.7em}
+ tr.rec{cursor:pointer;box-shadow:inset 4px 0 0 var(--rc,transparent)}
+ tr.rec:hover,tr.rec[aria-selected=true]{background:var(--panel2)}
+ tr.rec.d-ALLOW{--rc:var(--allow)}tr.rec.d-MONITOR{--rc:var(--monitor)}tr.rec.d-STEP_UP{--rc:var(--step)}tr.rec.d-BLOCK{--rc:var(--block)}
+@@ -644,7 +645,7 @@ function rowFor(r) {
+     h('td', {}, isCall(r) ? badge(d) : h('span', { class: 'badge b-EVENT' }, 'EVENT: ' + str(r.event))),
+     h('td', { class: 'c-class' }, isCall(r) ? clsChip(clsOf(r)) : null),
+     h('td', { class: 'mono c-run', text: short(str(r.run_id), 12) || '' }),
+-    h('td', { class: 'reason', title: str(r.reason), text: str(r.reason) }),
++    h('td', { class: 'reason', title: str(r.reason) }, h('div', { class: 'rtxt', text: str(r.reason) })),
+   );
+   return tr;
+ }
+-- 
+2.43.0
+

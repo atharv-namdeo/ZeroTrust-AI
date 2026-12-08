@@ -1,0 +1,96 @@
+From 6488446e631e2daadce79cb58b394e434a979e75 Mon Sep 17 00:00:00 2001
+From: Klaude <noreply@example.com>
+Date: Mon, 7 Dec 2026 18:02:06 +0000
+Subject: [PATCH 3/3] Dashboard: declutter flow-graph edge labels
+
+One visible label per source node and data class, labels avoid nodes and the
+top edge, drawn above all arcs; the rest appear on hover. More headroom for
+long arcs.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Chfk3ESBSA4aYqMyJ6s1VS
+---
+ src/taintgate/dashboard/static/index.html | 42 ++++++++++++++++-------
+ 1 file changed, 29 insertions(+), 13 deletions(-)
+
+diff --git a/src/taintgate/dashboard/static/index.html b/src/taintgate/dashboard/static/index.html
+index 19f0e41..d100951 100644
+--- a/src/taintgate/dashboard/static/index.html
++++ b/src/taintgate/dashboard/static/index.html
+@@ -185,6 +185,12 @@ kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;pad
+ @media (max-width:640px){main{padding:10px}th.c-run,td.c-run,th.c-class,td.c-class{display:none}header.top{padding:8px 10px}dl.kv{grid-template-columns:90px 1fr}}
+ @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+ 
++.graph .edge .hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
++.graph .lbg{transition:opacity .15s}
++.graph .lbg.lbhide{opacity:0;pointer-events:none}
++.graph .lbg.lbhide.show{opacity:1}
++.graph .edge:hover path:not(.hit){stroke-width:3}
++.graph .edge .lb{fill:color-mix(in srgb,var(--panel) 92%,transparent)}
+ /* ===== Apple skin: glass header, segmented control, grouped cards, pill controls ===== */
+ html,body{font-size:14px;letter-spacing:-.006em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+ header.top{padding:10px 24px;gap:20px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-bottom:.5px solid var(--border)}
+@@ -1050,7 +1056,7 @@ function buildGraph(run, recs) {
+ }
+ 
+ /* ---------------------------------------------------------------- flow rendering */
+-const NW = 148, NH = 62, GX = 32, LANE_H = 128, ML = 78, MT = 30;
++const NW = 148, NH = 62, GX = 32, LANE_H = 128, ML = 78, MT = 60;
+ function runStrip(run) {
+   const svg = s('svg', { width: Math.min(run.recs.length, 24) * 12 + 2, height: 12, 'aria-hidden': 'true', viewBox: `0 0 ${Math.min(run.recs.length, 24) * 12 + 2} 12` });
+   run.recs.slice(-24).forEach((r, i) => {
+@@ -1146,12 +1152,12 @@ function renderGraph() {
+   // highlight set
+   const sel = S.selNode && g.nodes.includes(S.selNode) ? S.selNode : null;
+   const hi = sel ? g.ancestors(sel) : null;
+-  const edgeLayer = s('g', {}), nodeLayer = s('g', {});
+-  svg.append(edgeLayer, nodeLayer);
++  const edgeLayer = s('g', {}), nodeLayer = s('g', {}), labelLayer = s('g', {});
++  svg.append(edgeLayer, nodeLayer, labelLayer);
+   // edges
+   const outCount = new Map(), inCount = new Map();
+   for (const e of g.edges) { outCount.set(e.a, (outCount.get(e.a) || 0) + 1); inCount.set(e.b, (inCount.get(e.b) || 0) + 1); }
+-  const outSeen = new Map(), inSeen = new Map(), placed = [];
++  const outSeen = new Map(), inSeen = new Map(), placed = slots.map((sl) => [sl.x + NW / 2, sl.y + NH / 2, NW, NH]), labelled = new Set();
+   const ordered = [...g.edges].sort((p, q) => p.a.col - q.a.col || p.b.col - q.b.col);
+   for (const e of ordered) {
+     const A = e.a, B = e.b;
+@@ -1175,16 +1181,26 @@ function renderGraph() {
+     const label = (A.cls || 'unclassified') + (blocked ? ' · BLOCKED' : '');
+     const dim = hi && !(hi.has(A) && hi.has(B));
+     const tw = label.length * 6.100 + 12;
+-    let lx = 0, ly = 0;
+-    for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18]) {
+-      [lx, ly] = at(t);
+-      if (!placed.some((q) => Math.abs(q[0] - lx) < (q[2] + tw) / 2 + 2 && Math.abs(q[1] - ly) < 18)) break;
+-    }
+-    placed.push([lx, ly, tw]);
+-    edgeLayer.append(s('g', { class: `edge${blocked ? ' blocked' : ''}${taint ? ' taint' : ''}${e.inferred ? ' inferred' : ''}${dim ? ' dim' : ''}` },
++    let lx = 0, ly = 0, free = false;
++    const clash = (x, y) => y < 14 || placed.some((q) => Math.abs(q[0] - x) < (q[2] + tw) / 2 + 6 && Math.abs(q[1] - y) < (q[3] + 16) / 2 + 4);
++    // one visible label per source node and kind of data; the rest appear on hover
++    const lkey = A.id + '|' + label, repeat = labelled.has(lkey);
++    if (!repeat) {
++      for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.1, 0.9]) {
++        [lx, ly] = at(t);
++        if (!clash(lx, ly)) { free = true; break; }
++      }
++    } else [lx, ly] = at(0.5);
++    if (free) { placed.push([lx, ly, tw, 16]); labelled.add(lkey); }
++    const ecls = `edge${blocked ? ' blocked' : ''}${taint ? ' taint' : ''}${e.inferred ? ' inferred' : ''}${dim ? ' dim' : ''}`;
++    const eg = s('g', { class: ecls },
+       s('title', {}, `${A.tool} #${A.seq} → ${B.tool} #${B.seq}: ${A.cls || 'unclassified'} data${e.inferred ? ' (inferred from call order)' : ''}${taint ? ' (tainted by untrusted input)' : ''}${blocked ? ' — BLOCKED' : ''}`),
+-      s('path', { d, 'marker-end': `url(#${blocked ? 'ar-b' : taint ? 'ar-t' : 'ar-n'})` }),
+-      s('rect', { class: 'lb', x: lx - tw / 2, y: ly - 8, width: tw, height: 16, rx: 8 }), s('text', { x: lx, y: ly + 3.800, 'text-anchor': 'middle' }, label)));
++      s('path', { class: 'hit', d }),
++      s('path', { d, 'marker-end': `url(#${blocked ? 'ar-b' : taint ? 'ar-t' : 'ar-n'})` }));
++    // labels live in a layer above every arc so no arc is drawn through the text
++    const lg = s('g', { class: ecls + ' lbg' + (free ? '' : ' lbhide') }, s('rect', { class: 'lb', x: lx - tw / 2, y: ly - 8, width: tw, height: 16, rx: 8 }), s('text', { x: lx, y: ly + 3.800, 'text-anchor': 'middle' }, label));
++    if (!free) { eg.addEventListener('mouseenter', () => lg.classList.add('show')); eg.addEventListener('mouseleave', () => lg.classList.remove('show')); }
++    edgeLayer.append(eg); labelLayer.append(lg);
+   }
+   // slots
+   for (const sl of slots) {
+-- 
+2.43.0
+

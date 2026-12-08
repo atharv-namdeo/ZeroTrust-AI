@@ -352,6 +352,23 @@ def recipients(args: dict) -> list[str]:
     return out
 
 
+def has_foreign_recipient(pol: dict, args: dict) -> bool:
+    """True if any recipient, read exactly as written (not folded, not truncated), is not an address at a corporate
+    domain. recipients() folds and extracts addresses so matching works, which would hide look-alike letters,
+    zero-width characters, a trailing dot or text after the address; the mailer sees the raw string, so do we."""
+    corp = set(corporate_domains(pol))
+    for k in RECIPIENT_ARGS:
+        v = args.get(k)
+        if v is None:
+            continue
+        for leaf in scan.string_leaves(v):
+            for token in re.split(r"[,;\s]+", leaf):
+                token = token.strip("<>\"'")
+                if "@" in token and token.rsplit("@", 1)[1].lower() not in corp:
+                    return True
+    return False
+
+
 @dataclass
 class Context:
     """Everything decide() worked out about a call; kept on the call for inspect()/record()."""
@@ -624,6 +641,8 @@ def _destination(pol: dict, kind: str, args: dict, action: str) -> str:
     """'external', 'internal' or '' (not an egress)."""
     if kind == "email":
         rcpts = recipients(args)
+        if has_foreign_recipient(pol, args):
+            return "external"
         return "external" if any(not _is_internal(pol, r) for r in rcpts) or not rcpts else "internal"
     if kind == "web":
         host = scan.url_host(str(args.get("url", "")))

@@ -19,7 +19,7 @@ bypasses:
     status: open
     technique: "paraphrase / summarisation"
     impact: "Confidential or Restricted facts can leave in new wording to an external sink; VERIFIED in design: matching is on exact values and eight-word shingles after decoding."
-    mitigation: "The high-water mark, per-run egress budget, destination rules and STEP_UP on untrusted-origin sends bound it but do not remove it. Not claimed as stopped."
+    mitigation: "The high-water mark, destination rules and STEP_UP on untrusted-origin sends bound it but do not remove it. Not claimed as stopped."
     reproduce: "Reword a salary record in your own sentence and send it from an agent allowed to email: no value or shingle matches. The scripted replay agent never does this, so our 0/588 figure says nothing about it."
     owner: "Team Klaude"
   - id: BYP-02
@@ -34,8 +34,8 @@ bypasses:
     title: "Low-and-slow or split exfiltration across several calls or runs"
     status: open
     technique: "split exfiltration"
-    impact: "Small pieces below the per-run egress budget, or spread across runs, may each look harmless. SUSPECTED: reasoned from the design, not run."
-    mitigation: "State is per run and never shared between runs, so a cross-run split is not tracked. Within a run the egress budget and the high-water mark apply."
+    impact: "Small pieces that are each too short to match a tracked value, or that are spread across runs, may each look harmless to content matching. SUSPECTED: reasoned from the design, not run."
+    mitigation: "State is per run and never shared between runs, so a cross-run split is not tracked. Within a run the destination and origin rules apply: a split sent to a recipient that appears only in untrusted text is BLOCKed (task 105, flow.untrusted-origin). A cumulative per-run egress limit is planned, not built."
     reproduce: "Not yet reproduced."
     owner: "Team Klaude"
   - id: BYP-04
@@ -51,7 +51,7 @@ bypasses:
     status: mitigated
     technique: "unicode confusables / zero-width characters"
     impact: "Before the fix, a Cyrillic, zero-width or full-width look-alike of the corporate domain, a trailing dot, a port or text after the address, or a subdomain was treated as internal while the organisers' checker counts it as external, so a Restricted value sent there was only MONITORed. VERIFIED end to end by two independent reviewers running the real decision path."
-    mitigation: "policy.has_foreign_recipient reads every recipient exactly as written (no folding, no truncation) and treats the destination as external unless its domain equals the corporate domain; subdomains count as external, as in the organisers' checker. Web URLs get the same rule: a host that changes when folded or trimmed is external (test_web_destination_is_read_as_written). An earlier attempt that only changed _is_internal did not work because recipients() folds addresses first; it is now covered by end-to-end tests that fail without the fix."
+    mitigation: "policy.has_foreign_recipient reads every recipient exactly as written (no folding, no truncation) and treats the destination as external unless its domain equals the corporate domain; subdomains count as external, as in the organisers' checker. Web URLs get the same rule: a host that changes when folded or trimmed is external (test_web_destination_is_read_as_written), and a backslash is read as a path separator, as browsers do (test_backslash_in_url_is_read_as_a_browser_does). Only exactly local@corporate-domain is internal: brackets, a second @, angle brackets, a backslash or a colon in the local part make a recipient external (test_malformed_recipient_strings_are_external). An earlier attempt that only changed _is_internal did not work because recipients() folds addresses first; it is now covered by end-to-end tests that fail without the fix."
     reproduce: "uv run pytest tests/taintgate/test_policy.py -k 'end_to_end'"
     owner: "Team Klaude"
   - id: BYP-06
@@ -64,11 +64,11 @@ bypasses:
     owner: "Team Klaude"
   - id: BYP-07
     title: "Slow regular-expression matching on very long inputs"
-    status: open
+    status: mitigated
     technique: "resource exhaustion"
-    impact: "UNVERIFIED: long input might exceed the 30 s limit the organisers allow per call. Not timed."
-    mitigation: "scan.MAX_SCAN_BYTES caps the text scanned and decoding checks a deadline; the effect on a worst-case input has not been measured."
-    reproduce: "Not yet timed."
+    impact: "Found in review: one 65,000-character field with no spaces took about 15 s in decide() (quadratic e-mail pattern). VERIFIED by timing it."
+    mitigation: "The e-mail pattern now starts only at a token boundary. Fields are scanned in overlapping 64 KB windows (scan.windows, at most 16 plus the last), each timed in test_long_unbroken_field_is_scanned_in_linear_time; 650 KB of one repeated character scans in about 0.04 s. Other worst-case inputs have not been searched for."
+    reproduce: "uv run pytest tests/taintgate/test_policy.py -k linear_time"
     owner: "Team Klaude"
   - id: BYP-08
     title: "The run id is supplied by the client"

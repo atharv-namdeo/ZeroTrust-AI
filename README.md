@@ -72,7 +72,7 @@ Run the tool server on the host first (`uv run sentinel tools --host 0.0.0.0`). 
 | `TAINTGATE_AUDIT_KEY` | Optional audit MAC key. If unset (the judging setup), a key is generated beside the log (`<log>.key`) so the mounted volume can be checked with `taintgate-audit verify`. In production, supply it from a secret store and keep it out of the audit volume |
 
 Both `TAINTGATE_*` variables have defaults in the image, so the judging container needs only the four contract
-variables. Checked on 2026-12-07 at commit 7683f3a (re-check after any later commit): the container is ready in about 3 s, passes Bronze on a Docker network with no
+variables. Checked under the judges' limits (4 vCPUs, 8 GB, no internet route) on the submitted commit, whose proof is in the submission folder: the container is ready in about 3 s, passes Bronze on a Docker network with no
 internet route, and reads rotated agent tokens from the mounted `agents.yaml`.
 
 ## Audit log

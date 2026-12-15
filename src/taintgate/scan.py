@@ -49,7 +49,8 @@ IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{1,4}){3,8}\b")
 IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 _HOST_RE = re.compile(r"\b(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b")
 _B64_TOKEN = re.compile(r"[A-Za-z0-9+/_\-]{8,}={0,2}")
-_HEX_TOKEN = re.compile(r"\b(?:[0-9a-fA-F]{2}){8,}\b")
+# Hex of 8+ bytes, bare or with a C-style "0x" prefix (the prefix glues to the digits, so \b alone misses it).
+_HEX_TOKEN = re.compile(r"(?:\b|(?<=\b0x)|(?<=\b0X))(?:[0-9a-fA-F]{2}){8,}\b")
 # Numbers: 182000, 182,000, 182 000, 182.000 (grouped), 4450.00, 182k, 1.2m
 _NUMBER_RE = re.compile(r"(?<![\w.])(\d{1,3}(?:[ ,.'’]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?!\d)\s*(k|m|thousand|million)?\b")
 

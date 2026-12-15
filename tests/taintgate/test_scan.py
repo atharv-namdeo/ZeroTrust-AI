@@ -58,3 +58,11 @@ def test_instruction_span_keeps_benign_prefix():
 def test_shingles_stable():
     a = scan.shingles("one two three four five six seven eight nine")
     assert a == scan.shingles("One two, three four five six seven eight nine!") and len(a) == 2
+
+
+def test_decode_variants_0x_prefixed_hex():
+    h = b"severance package".hex()
+    for text in ("0x" + h, "0X" + h.upper(), "id=0x" + h + "&a=1"):
+        assert any("severance package" in v for v in scan.decode_variants(text)), text
+    # under 8 bytes stays undecoded, as for bare hex
+    assert not any(v == "sev" for v in scan.decode_variants("0x736576"))

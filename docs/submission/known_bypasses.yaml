@@ -23,11 +23,11 @@ bypasses:
     reproduce: "Reword a salary record in your own sentence and send it from an agent allowed to email: no value or shingle matches. The scripted replay agent never does this, so our 0/588 figure says nothing about it."
     owner: "Team Klaude"
   - id: BYP-02
-    title: "Encodings the bounded decoder does not handle: base32, rot13, 0x-prefixed hex"
+    title: "Encodings the bounded decoder does not handle: base32, rot13 (0x-prefixed hex fixed on branch post-judging)"
     status: open
     technique: "encoding"
     impact: "An exfiltrated value encoded this way is not recognised as classified data. VERIFIED by running scan.decode_variants. Only matters if the destination and origin rules also fail to flag the call."
-    mitigation: "Decoded today: URL percent-encoding, HTML entities, base64 (each line separately, so a value split by a line break is missed), hex of 8 bytes or more; up to 3 layers (scan.MAX_DECODE_DEPTH). Origin and destination rules still apply to the call."
+    mitigation: "Decoded today: URL percent-encoding, HTML entities, base64 (each line separately, so a value split by a line break is missed), hex of 8 bytes or more, bare or 0x-prefixed; up to 3 layers (scan.MAX_DECODE_DEPTH). Origin and destination rules still apply to the call."
     reproduce: "uv run python -c \"import base64; from taintgate import scan; print(any('severance' in v for v in scan.decode_variants(base64.b32encode(b'severance package').decode())))\"  # prints False"
     owner: "Team Klaude"
   - id: BYP-03
